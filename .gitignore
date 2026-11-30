@@ -1,0 +1,7 @@
+/.build/
+__pycache__/
+input.txt
+example*.txt
+.env
+.env.*
+.aocd-token
