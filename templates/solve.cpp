@@ -1,15 +1,14 @@
-#include <iostream>
-#include <string>
-#include <vector>
+#include <bits/stdc++.h>
+using namespace std;
 
 using Lines = std::vector<std::string>;
 
-std::string part1(const Lines&) {
-    return "TODO";
+void part1(const Lines &lines) {
+    cout << "TODO" << '\n';
 }
 
-std::string part2(const Lines&) {
-    return "TODO";
+void part2(const Lines &lines) {
+    cout << "TODO" << '\n';
 }
 
 int main() {
@@ -18,6 +17,6 @@ int main() {
         lines.push_back(line);
     }
 
-    std::cout << "Part 1: " << part1(lines) << '\n';
-    std::cout << "Part 2: " << part2(lines) << '\n';
+    cout << "Part 1: "; part1(lines);
+    cout << "Part 2: "; part2(lines);
 }
