@@ -3,7 +3,7 @@ using namespace std;
 
 using Lines = vector<int>;
 
-std::string part1(vector<int> lines) {
+void part1(vector<int> lines) {
     unordered_map<int, int> counter;
     vector<int> wo;
     for (auto line : lines) {
@@ -18,11 +18,9 @@ std::string part1(vector<int> lines) {
 
 
     printf("%ld\n", (long long)wo[0] * (long long)wo[1] * (long long)wo[2]);
-    
-    return "TODO";
 }
 
-std::string part2(vector<int> lines) {
+void part2(vector<int> lines) {
     unordered_map<int, int> counter;
     vector<int> wo;
     for (auto line : lines) {
@@ -37,8 +35,6 @@ std::string part2(vector<int> lines) {
 
 
     printf("%ld\n", (long long)wo[0] * (long long)wo[1] * (long long)wo[2]);
-    
-    return "TODO";
 }
 
 int main() {
@@ -47,6 +43,6 @@ int main() {
         lines.push_back(line);
     }
 
-    std::cout << "Part 1: " << part1(lines) << '\n';
-    std::cout << "Part 2: " << part2(lines) << '\n';
+    cout << "Part 1: "; part1(lines);
+    cout << "Part 2: "; part2(lines);
 }
