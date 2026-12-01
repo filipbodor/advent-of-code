@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +22,7 @@ HOST = "adventofcode.com"
 REPO_URL = "https://github.com/filipbodor/advent-of-code"
 EST = timezone(timedelta(hours=-5), "EST")
 REQUEST_INTERVAL = 15 * 60
+SOLVER_FILES = {"cpp": "solve.cpp", "python": "solve.py"}
 
 
 def state_directory():
@@ -136,9 +136,10 @@ def fetch_input(destination, year, day, now):
     print(f"Downloaded {destination.relative_to(ROOT)}")
 
 
-def scaffold(directory):
+def scaffold(directory, language):
     directory.mkdir(parents=True, exist_ok=True)
-    for filename, template in (("solve.cpp", ROOT / "templates" / "solve.cpp"), ("example.txt", None)):
+    solver = SOLVER_FILES[language]
+    for filename, template in ((solver, ROOT / "templates" / solver), ("example.txt", None)):
         contents = template.read_bytes() if template else b""
         try:
             with (directory / filename).open("xb") as file:
@@ -161,32 +162,47 @@ def build(source):
     return executable
 
 
-def main():
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, description in (
         ("prep", "Scaffold a day and fetch its input."),
         ("new", "Scaffold a day offline."),
         ("fetch", "Fetch a day's input."),
-        ("run", "Build and run a day's C++ solution."),
+        ("run", "Run a day's C++ or Python solution."),
     ):
         command = commands.add_parser(name, help=description)
+        if name != "fetch":
+            command.add_argument(
+                "--language", choices=SOLVER_FILES,
+                help="Can also be given directly after the command, as in 'prep python'.",
+            )
         command.add_argument("year", type=int, nargs="?")
         command.add_argument("day", type=int, nargs="?")
         if name == "run":
             command.add_argument("--example", action="store_true", help="Read local example.txt.")
-    commands.add_parser("check", help="Compile all C++ solutions offline.")
+    commands.add_parser("check", help="Compile C++ and check Python syntax offline.")
     commands.add_parser("schedule", help="Enable daily December downloads on this Mac.")
     commands.add_parser("unschedule", help="Disable daily downloads on this Mac.")
     commands.add_parser("daily", help="Fetch today's input if a puzzle is due.")
-    args = parser.parse_args()
+    if len(argv) >= 2 and argv[0] in ("prep", "new", "run") and argv[1] in SOLVER_FILES:
+        argv[1] = f"--language={argv[1]}"
+    args = parser.parse_args(argv)
     now = datetime.now(EST)
 
     try:
         if args.command == "check":
-            for source in sorted(ROOT.glob("[0-9][0-9][0-9][0-9]/day[0-9][0-9]/solve.cpp")):
-                print(f"Compiling {source.relative_to(ROOT)}", flush=True)
-                build(source)
+            for directory in sorted(ROOT.glob("[0-9][0-9][0-9][0-9]/day[0-9][0-9]")):
+                for language, filename in SOLVER_FILES.items():
+                    source = directory / filename
+                    if not source.is_file():
+                        continue
+                    print(f"Checking {source.relative_to(ROOT)}", flush=True)
+                    if language == "cpp":
+                        build(source)
+                    else:
+                        compile(source.read_bytes(), str(source), "exec")
             return
         if args.command == "schedule":
             if sys.platform != "darwin":
@@ -207,25 +223,31 @@ def main():
         year, day = puzzle_date(args.year, args.day, now)
         directory = ROOT / str(year) / f"day{day:02}"
         if args.command in ("new", "prep"):
-            scaffold(directory)
+            scaffold(directory, args.language or "cpp")
         if args.command in ("fetch", "prep"):
             fetch_input(directory / "input.txt", year, day, now)
         if args.command == "run":
-            source = directory / "solve.cpp"
+            language = args.language
+            if language is None:
+                language = next(
+                    (name for name, filename in SOLVER_FILES.items() if (directory / filename).is_file()),
+                    "cpp",
+                )
+            source = directory / SOLVER_FILES[language]
             if not source.is_file():
-                raise ValueError(f"Create the solver first with ./aoc.py new {year} {day}.")
+                raise ValueError(f"Create the solver first with ./aoc.py new {language} {year} {day}.")
             data = directory / ("example.txt" if args.example else "input.txt")
             if args.example and not data.is_file():
                 raise ValueError(f"Put your example in {data.relative_to(ROOT)}.")
             if not args.example:
                 fetch_input(data, year, day, now)
-            executable = build(source)
+            invocation = [build(source)] if language == "cpp" else [sys.executable, source]
             with data.open("rb") as input_file:
                 # The solution does not need access to the authentication credential.
                 env = os.environ.copy()
                 env.pop("AOC_SESSION", None)
-                subprocess.run([executable], stdin=input_file, env=env, check=True)
-    except (ValueError, OSError, http.client.HTTPException, subprocess.CalledProcessError) as error:
+                subprocess.run(invocation, stdin=input_file, env=env, check=True)
+    except (ValueError, OSError, SyntaxError, http.client.HTTPException, subprocess.CalledProcessError) as error:
         parser.exit(1, f"aoc: {error}\n")
 
 
