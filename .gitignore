@@ -5,3 +5,4 @@ example*.txt
 .env
 .env.*
 .aocd-token
+output.txt
