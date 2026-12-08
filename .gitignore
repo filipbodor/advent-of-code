@@ -6,3 +6,5 @@ example*.txt
 .env.*
 .aocd-token
 output.txt
+solve
+solve[0-9]
